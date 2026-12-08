@@ -1,14 +1,13 @@
-# Quality Food Fluids 0.1.4
+# Quality Food Fluids 0.1.5
 
 Quality Food Fluids is a Forge 1.20.1 addon for Quality Food. It lets datapack-selected fluids carry Quality Food quality through containers, placed source blocks, and optional processing-machine integrations.
 
-## 0.1.4 Changes
+## 0.1.5 Changes
 
-- Ordinary drinkable items can now receive Quality Food quality automatically without a material-whitelist entry.
-- Potion items remain excluded from automatic quality eligibility.
-- Buckets and fluid containers become quality-capable automatically when they contain a fluid supported by Quality Food Fluids.
-- The existing Quality Food blacklist remains authoritative.
-- Fixes the bundled milk fluid tag when running without a registered milk fluid.
+- Updated the Quality Food compatibility baseline to 2.4.3 and aligned Create basin quality handling with its 2.4 recipe changes.
+- Preserved fluid quality when FluidLogistics copper basins output fluids.
+- Unified quality transfer and display across fluid containers (`FluidStack`, `FluidUtil`, `FluidBucketWrapper`, `ItemStack`, and `FluidHelper`).
+- Improved Jade fluid quality display and JEI subtype/quality compatibility.
 
 ## Highlights
 
@@ -24,7 +23,7 @@ Quality Food Fluids is a Forge 1.20.1 addon for Quality Food. It lets datapack-s
 ## Required Dependencies
 
 - Forge 47+
-- Quality Food 2.3.0+
+- Quality Food 2.4.3+
 
 ## Optional Integrations
 

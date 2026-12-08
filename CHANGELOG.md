@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.1.5 - 2026-12-08
 
 - Updated the Quality Food compatibility baseline to 2.4.3 and aligned Create basin quality handling with its 2.4 recipe changes.
+- Preserved fluid quality when FluidLogistics copper basins output fluids.
+- Unified quality transfer and display across fluid containers (`FluidStack`, `FluidUtil`, `FluidBucketWrapper`, `ItemStack`, and `FluidHelper`).
+- Improved Jade fluid quality display and JEI subtype/quality compatibility.
 
 ## 0.1.4 - 2026-08-15
 
