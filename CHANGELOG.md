@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.6 - 2026-12-13
+
+- Fixed Create hose pulleys losing fluid when drawing different quality grades from the same pool. Placed and drained sources now update quality at the correct position.
+- Fixed Fluid Logistics copper basins reusing a previous batch's quality result.
+- Fixed Create Diesel Generators bulk fermenters starting without room for the graded output or reusing a completed batch's quality result.
+- Fixed stale fluid quality in Jade after switching dimensions or reconnecting.
+- Removed a startup warning when Brewin' And Chewin' is absent.
+- Updated the network protocol to version 2. Install QFF 0.1.6 on both the server and the client.
+
 ## 0.1.5 - 2026-12-08
 
 - Updated the Quality Food compatibility baseline to 2.4.3 and aligned Create basin quality handling with its 2.4 recipe changes.

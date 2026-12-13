@@ -1,13 +1,15 @@
-# Quality Food Fluids 0.1.5
+# Quality Food Fluids 0.1.6
 
 Quality Food Fluids is a Forge 1.20.1 addon for Quality Food. It lets datapack-selected fluids carry Quality Food quality through containers, placed source blocks, and optional processing-machine integrations.
 
-## 0.1.5 Changes
+## 0.1.6 Changes
 
-- Updated the Quality Food compatibility baseline to 2.4.3 and aligned Create basin quality handling with its 2.4 recipe changes.
-- Preserved fluid quality when FluidLogistics copper basins output fluids.
-- Unified quality transfer and display across fluid containers (`FluidStack`, `FluidUtil`, `FluidBucketWrapper`, `ItemStack`, and `FluidHelper`).
-- Improved Jade fluid quality display and JEI subtype/quality compatibility.
+- Fixed Create hose pulleys losing fluid when drawing different quality grades from the same pool. Placed and drained sources now update quality at the correct position.
+- Fixed Fluid Logistics copper basins reusing a previous batch's quality result.
+- Fixed Create Diesel Generators bulk fermenters starting without room for the graded output or reusing a completed batch's quality result.
+- Fixed stale fluid quality in Jade after switching dimensions or reconnecting.
+- Removed a startup warning when Brewin' And Chewin' is absent.
+- Updated the network protocol to version 2. Install QFF 0.1.6 on both the server and the client.
 
 ## Highlights
 
@@ -28,6 +30,7 @@ Quality Food Fluids is a Forge 1.20.1 addon for Quality Food. It lets datapack-s
 ## Optional Integrations
 
 - Create 6.0.8+
+- Fluid Logistics
 - Jade
 - JEI
 - Brewin' And Chewin'
