@@ -48,8 +48,7 @@ public class WorldFluidQualityData extends SavedData {
         }
 
         if (!matchesCurrentSource(level, pos, entry)) {
-            data.qualities.remove(pos.asLong());
-            data.setDirty();
+            clear(level, pos);
             return Quality.NONE;
         }
 
@@ -113,8 +112,18 @@ public class WorldFluidQualityData extends SavedData {
         ResourceLocation dimension = level.dimension().location();
         WorldFluidQualityData data = get(level);
 
+        // The reset must be sent even for an empty dimension.
+        QualityFoodFluidsNetwork.sendToPlayer(player, ClientboundWorldFluidQualityPacket.reset(dimension));
         data.qualities.forEach((pos, entry) -> QualityFoodFluidsNetwork.sendToPlayer(player,
                 ClientboundWorldFluidQualityPacket.set(dimension, BlockPos.of(pos), entry.fluidId(), entry.quality())));
+    }
+
+    public static void resetClientDimension(ResourceLocation dimension) {
+        CLIENT_QUALITIES.remove(dimension);
+    }
+
+    public static void clearClientCache() {
+        CLIENT_QUALITIES.clear();
     }
 
     public static void applyClientSync(ResourceLocation dimension, BlockPos pos, ResourceLocation fluidId, Quality quality, boolean remove) {
@@ -188,7 +197,7 @@ public class WorldFluidQualityData extends SavedData {
         return null;
     }
 
-    private static Quality getClientQuality(LevelAccessor level, BlockPos pos) {
+    static Quality getClientQuality(LevelAccessor level, BlockPos pos) {
         if (!(level instanceof Level clientLevel)) {
             return Quality.NONE;
         }

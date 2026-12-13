@@ -7,12 +7,16 @@ import io.github.createdelight.qualityfoodfluids.internal.BasinQualityTicketHold
 import io.github.createdelight.qualityfoodfluids.internal.BulkFermenterQualityContext;
 import io.github.createdelight.qualityfoodfluids.internal.BulkFermenterQualityHooks;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+import java.util.HashMap;
+import java.util.Map;
 
 @Mixin(value = BulkFermenterBlockEntity.class, remap = false)
 public abstract class CreatedieselBulkFermenterBlockEntityMixin implements BasinQualityTicketHolder, BulkFermenterQualityHooks {
@@ -25,6 +29,9 @@ public abstract class CreatedieselBulkFermenterBlockEntityMixin implements Basin
     @Unique
     private BasinProcessingTicket qualityFoodFluids$ticket;
 
+    @Unique
+    private final Map<ResourceLocation, BasinProcessingTicket> qualityFoodFluids$previews = new HashMap<>();
+
     @Shadow
     protected abstract void onFluidStackChanged();
 
@@ -35,6 +42,7 @@ public abstract class CreatedieselBulkFermenterBlockEntityMixin implements Basin
 
     @Inject(method = "read", at = @At("RETURN"))
     private void qualityFoodFluids$readTicket(CompoundTag compound, boolean clientPacket, CallbackInfo callback) {
+        qualityFoodFluids$previews.clear();
         qualityFoodFluids$ticket = compound.contains(QUALITY_FOOD_FLUIDS$TICKET_KEY)
                 ? BasinProcessingTicket.load(compound.getCompound(QUALITY_FOOD_FLUIDS$TICKET_KEY))
                 : null;
@@ -55,6 +63,11 @@ public abstract class CreatedieselBulkFermenterBlockEntityMixin implements Basin
     @Override
     public void qualityFoodFluids$setTicket(BasinProcessingTicket ticket) {
         qualityFoodFluids$ticket = ticket;
+    }
+
+    @Override
+    public Map<ResourceLocation, BasinProcessingTicket> qualityFoodFluids$getPreviews() {
+        return qualityFoodFluids$previews;
     }
 
     @Override

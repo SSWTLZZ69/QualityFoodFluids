@@ -39,8 +39,13 @@ public final class BasinRecipeQualityContext {
         ));
     }
 
-    public static void end() {
+    public static void end(boolean success) {
+        Context context = CURRENT.get();
         CURRENT.remove();
+        // A copper basin finishes inserting its fluids after the parent acceptOutputs returns.
+        if (context != null && !context.test && success) {
+            clearTicket(context.basin);
+        }
     }
 
     public static boolean applyToOutputs(BasinBlockEntity basin, List<ItemStack> outputItems, List<FluidStack> outputFluids, boolean simulate) {
@@ -68,18 +73,6 @@ public final class BasinRecipeQualityContext {
         }
 
         return true;
-    }
-
-    public static void finishOutputs(BasinBlockEntity basin, List<ItemStack> outputItems, List<FluidStack> outputFluids, boolean simulate, boolean success) {
-        Context context = CURRENT.get();
-
-        if (context == null || context.basin != basin || simulate || !success) {
-            return;
-        }
-
-        if (hasQualityCapableOutput(outputFluids) || hasQualityFluidSource(context.consumedFluids)) {
-            clearTicket(basin);
-        }
     }
 
     public static void ensureTicket(BasinBlockEntity basin, Recipe<?> recipe) {

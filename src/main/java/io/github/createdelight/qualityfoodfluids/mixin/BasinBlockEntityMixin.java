@@ -35,11 +35,6 @@ public abstract class BasinBlockEntityMixin implements BasinQualityTicketHolder 
         }
     }
 
-    @Inject(method = "acceptOutputs", at = @At("RETURN"))
-    private void qualityFoodFluids$finishBasinFluidQuality(List<ItemStack> outputItems, List<FluidStack> outputFluids, boolean simulate, CallbackInfoReturnable<Boolean> callback) {
-        BasinRecipeQualityContext.finishOutputs((BasinBlockEntity) (Object) this, outputItems, outputFluids, simulate, callback.getReturnValue());
-    }
-
     @Inject(method = "acceptFluidOutputsIntoBasin", at = @At("HEAD"), cancellable = true)
     private void qualityFoodFluids$acceptQualityFluidOutputs(List<FluidStack> outputFluids, boolean simulate, IFluidHandler targetTank, CallbackInfoReturnable<Boolean> callback) {
         if (!qualityFoodFluids$hasQualifiedFluid(outputFluids)) {

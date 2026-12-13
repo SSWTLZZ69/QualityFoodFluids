@@ -18,6 +18,6 @@ public abstract class BasinRecipeMixin {
 
     @Inject(method = "apply(Lcom/simibubi/create/content/processing/basin/BasinBlockEntity;Lnet/minecraft/world/item/crafting/Recipe;Z)Z", at = @At("RETURN"))
     private static void qualityFoodFluids$endBasinRecipe(BasinBlockEntity basin, Recipe<?> recipe, boolean test, CallbackInfoReturnable<Boolean> callback) {
-        BasinRecipeQualityContext.end();
+        BasinRecipeQualityContext.end(callback.getReturnValue());
     }
 }

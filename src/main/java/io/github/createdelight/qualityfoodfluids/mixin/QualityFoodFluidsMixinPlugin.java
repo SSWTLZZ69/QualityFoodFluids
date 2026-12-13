@@ -28,7 +28,8 @@ public class QualityFoodFluidsMixinPlugin implements IMixinConfigPlugin {
             return isLoaded("jade");
         }
 
-        if (mixinClassName.endsWith("BrewinKegBlockEntityMixin")) {
+        if (mixinClassName.endsWith("BrewinKegBlockEntityMixin")
+                || mixinClassName.endsWith("BrewinKegFermentingRecipeMixin")) {
             return isLoaded("brewinandchewin");
         }
 

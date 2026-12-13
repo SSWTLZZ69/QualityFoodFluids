@@ -1,6 +1,6 @@
-# Fluid quality and JEI regression
+# Fluid quality, machine processing and JEI regression
 
-Run from the repository root with Java 17 available to Gradle:
+Run the following command from the repository root with Java 17 available to Gradle.
 
 ```powershell
 .\gradlew.bat runGameTestServer
@@ -9,11 +9,13 @@ Run from the repository root with Java 17 available to Gradle:
 The `gameTest` source set is loaded only by the Forge GameTest server. Its fluids,
 buckets, tags, and empty structure are excluded from the published mod JAR.
 Tests use real Forge capabilities, JEI 15.20.0.134, and the common QFF Mixins.
-The development runtime also supplies Create and optional storage integrations;
-the tests do not require an integration pack or its scripts. These development
-dependencies remain optional for the shipped mod.
+The development runtime supplies Create, Fluid Logistics and storage integrations.
+The GameTest runtime also loads Create Diesel Generators for its ethanol recipe.
+These dependencies remain optional for the shipped mod. The test resource task
+merges fixture tags with production tags because Forge loads both source sets
+as one mod and shadows resources with matching paths.
 
-The tests cover:
+## Automated coverage
 
 - Normal, iron, gold, and diamond bucket reads through `FluidUtil.getFluidContained`,
   `getFluidInTank`, and both capability drain overloads.
@@ -36,11 +38,20 @@ The tests cover:
   serialized ForgeCaps without changing the actual item or its stored fluid.
 - When Fluid Logistics is loaded, its real copper bucket is filled and emptied
   through Forge for all four grades, without receiving an outer QF item tag.
+- A Create hose pulley deposits honey next to an existing source, rejects an
+  incompatible drain, clears saved grades on removal and conserves both grades
+  across eight partial drains. The tests use the block's Forge fluid handler.
+- Two consecutive batches in the Create and Fluid Logistics copper basins
+  each retain their processing ticket through simulation and retire it on success.
+- The bulk fermenter waits for a free tank before starting a graded batch.
+  Two full cycles preserve existing ungraded ethanol and produce separate graded ethanol.
+- A fake player's loopback connection decodes full and incremental updates
+  into the client cache. An empty full sync drops stale grades. This test
+  uses the server's block state for the cache lookup and does not render Jade.
 
-World/Create review: world bucket placement and pickup use separate world-quality
-hooks. Create Spout may reapply the same grade after Forge bucket fill; this is
-deterministic and the normal-grade Forge path clears stale item quality first.
-The new hooks do not change acceptance, amount, or simulation decisions.
+World bucket placement and pickup use separate world-quality hooks. Create
+Spout may reapply the same grade after Forge bucket fill. The normal-grade
+Forge path clears stale item quality first.
 
 ## Integration-pack checks
 

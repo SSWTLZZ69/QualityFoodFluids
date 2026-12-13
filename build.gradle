@@ -107,6 +107,7 @@ dependencies {
 
     compileOnly fg.deobf("curse.maven:brewin-and-chewin-637808:6237884")
     compileOnly fg.deobf("curse.maven:create-diesel-generators-869316:7932785")
+    gameTestRuntimeOnly fg.deobf("curse.maven:create-diesel-generators-869316:7932785")
     compileOnly fg.deobf("curse.maven:farmers-respite-551453:5543547")
     compileOnly fg.deobf("curse.maven:create-fluidlogistics-1475079:9340856")
 
@@ -149,6 +150,25 @@ tasks.named('processResources', ProcessResources).configure {
 
     filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
         expand replaceProperties + [project: project]
+    }
+}
+
+// Forge exposes both source sets as one mod. Same-path test tags otherwise hide the real fluids.
+tasks.named('processGameTestResources', ProcessResources).configure {
+    def tagPath = "data/${mod_id}/tags/fluids"
+    def productionTags = file("src/main/resources/${tagPath}")
+    def fixtureTags = file("src/gameTest/resources/${tagPath}")
+    inputs.dir(productionTags)
+    doLast {
+        def parser = new groovy.json.JsonSlurper()
+        fixtureTags.eachFileMatch(~/.*\.json/) { fixture ->
+            def original = new File(productionTags, fixture.name)
+            if (original.isFile()) {
+                def combined = parser.parse(original)
+                combined.values.addAll(parser.parse(fixture).values)
+                new File(destinationDir, "${tagPath}/${fixture.name}").setText(groovy.json.JsonOutput.toJson(combined), 'UTF-8')
+            }
+        }
     }
 }
 

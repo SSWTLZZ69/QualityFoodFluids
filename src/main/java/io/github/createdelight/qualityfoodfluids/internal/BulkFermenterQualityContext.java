@@ -22,11 +22,10 @@ import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 public final class BulkFermenterQualityContext {
-    private static final ThreadLocal<Context> CURRENT = new ThreadLocal<>();
-
     private BulkFermenterQualityContext() {
     }
 
@@ -43,74 +42,55 @@ public final class BulkFermenterQualityContext {
             return;
         }
 
-        List<ItemStack> consumedItems = consumedItems(recipe, itemHandler(fermenter));
-        List<FluidStack> consumedFluids = consumedFluids(recipe, fluidHandler(fermenter));
-        List<String> sourceSignature = sourceSignature(consumedItems, consumedFluids);
-        BasinProcessingTicket existing = currentTicket(fermenter);
-
-        if (existing != null && existing.matches(recipe.getId(), sourceSignature)) {
-            return;
-        }
-
-        setTicket(fermenter, createTicket(recipe.getId(), sourceSignature, consumedItems, consumedFluids, fluidOutputs));
+        setTicket(fermenter, preview(fermenter, recipe, fluidOutputs));
+        previews(fermenter).clear();
     }
 
-    public static void begin(BulkFermenterBlockEntity fermenter, BulkFermentingRecipe recipe, boolean simulate) {
-        CURRENT.remove();
-
-        if (simulate || fermenter == null || recipe == null) {
-            return;
-        }
-
-        List<ItemStack> consumedItems = consumedItems(recipe, itemHandler(fermenter));
-        List<FluidStack> consumedFluids = consumedFluids(recipe, fluidHandler(fermenter));
-        CURRENT.set(new Context(fermenter, recipe, sourceSignature(consumedItems, consumedFluids), consumedItems, consumedFluids));
+    public static void finishBatch(BulkFermenterBlockEntity fermenter) {
+        clearTicket(fermenter);
+        previews(fermenter).clear();
     }
 
-    public static void end(BulkFermenterBlockEntity fermenter, boolean simulate, boolean success) {
-        try {
-            Context context = CURRENT.get();
-
-            if (context != null && context.fermenter == fermenter && !simulate && success) {
-                clearTicket(fermenter);
-            }
-        } finally {
-            CURRENT.remove();
-        }
-    }
-
-    public static Boolean applyToOutputs(BulkFermenterBlockEntity fermenter, List<ItemStack> itemOutputs, List<FluidStack> fluidOutputs, boolean simulate) {
-        Context context = CURRENT.get();
-
-        if (context == null || context.fermenter != fermenter || !hasQualityCapableOutput(itemOutputs, fluidOutputs)) {
+    public static Boolean applyToOutputs(BulkFermenterBlockEntity fermenter, BulkFermentingRecipe recipe,
+                                         List<ItemStack> itemOutputs, List<FluidStack> fluidOutputs, boolean simulate) {
+        if (!hasQualityCapableOutput(itemOutputs, fluidOutputs)) {
             return null;
         }
 
-        BasinProcessingTicket ticket = getOrCreateTicket(fermenter, context, fluidOutputs);
-
-        if (ticket == null || !ticket.matches(context.recipe.getId(), context.sourceSignature)) {
-            clearTicket(fermenter);
-            return false;
-        }
-
-        QualityFoodFluidsCreateRules.applyBasinItemOutputQuality(ticket.quality(), itemOutputs);
-
-        if (!fluidOutputs.isEmpty()) {
-            replaceOutputs(fluidOutputs, ticket.copyOutputs());
+        // Both matching and execution simulate first, while the inputs are still present.
+        // Diesel reuses these lists for the commit, even when extraction triggers nested matches.
+        if (simulate) {
+            BasinProcessingTicket ticket = preview(fermenter, recipe, fluidOutputs);
+            QualityFoodFluidsCreateRules.applyBasinItemOutputQuality(ticket.quality(), itemOutputs);
+            fluidOutputs.clear();
+            fluidOutputs.addAll(ticket.copyOutputs());
         }
 
         return acceptOutputs(fermenter, itemOutputs, fluidOutputs, simulate);
     }
 
-    private static BasinProcessingTicket getOrCreateTicket(BulkFermenterBlockEntity fermenter, Context context, List<FluidStack> outputFluids) {
+    private static Map<ResourceLocation, BasinProcessingTicket> previews(BulkFermenterBlockEntity fermenter) {
+        return ((BulkFermenterQualityHooks) fermenter).qualityFoodFluids$getPreviews();
+    }
+
+    private static BasinProcessingTicket preview(BulkFermenterBlockEntity fermenter, BulkFermentingRecipe recipe,
+                                                  List<FluidStack> outputFluids) {
+        List<ItemStack> items = consumedItems(recipe, itemHandler(fermenter));
+        List<FluidStack> fluids = consumedFluids(recipe, fluidHandler(fermenter));
+        List<String> signature = sourceSignature(items, fluids);
         BasinProcessingTicket ticket = currentTicket(fermenter);
 
-        if (ticket != null) {
+        if (ticket != null && ticket.matches(recipe.getId(), signature)) {
             return ticket;
         }
 
-        ticket = createTicket(context.recipe.getId(), context.sourceSignature, context.consumedItems, context.consumedFluids, outputFluids);
-        setTicket(fermenter, ticket);
+        // Matching can consider several recipes. Only startProcessing commits the selected one.
+        var candidates = previews(fermenter);
+        ticket = candidates.get(recipe.getId());
+        if (ticket == null || !ticket.matches(recipe.getId(), signature)) {
+            ticket = createTicket(recipe.getId(), signature, items, fluids, outputFluids);
+            candidates.put(recipe.getId(), ticket);
+        }
         return ticket;
     }
 
@@ -474,17 +454,6 @@ public final class BulkFermenterQualityContext {
         }
 
         return copies;
-    }
-
-    private static void replaceOutputs(List<FluidStack> outputFluids, List<FluidStack> replacement) {
-        outputFluids.clear();
-
-        for (FluidStack stack : replacement) {
-            outputFluids.add(stack.copy());
-        }
-    }
-
-    private record Context(BulkFermenterBlockEntity fermenter, BulkFermentingRecipe recipe, List<String> sourceSignature, List<ItemStack> consumedItems, List<FluidStack> consumedFluids) {
     }
 
     private record FluidPlacement(int tank, FluidStack stack) {

@@ -3,12 +3,15 @@ package io.github.createdelight.qualityfoodfluids.network;
 import io.github.createdelight.qualityfoodfluids.QualityFoodFluids;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.PacketDistributor;
 import net.minecraftforge.network.simple.SimpleChannel;
 
+import java.util.Optional;
+
 public final class QualityFoodFluidsNetwork {
-    private static final String PROTOCOL_VERSION = "1";
+    private static final String PROTOCOL_VERSION = "2";
     private static int id;
 
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
@@ -25,7 +28,7 @@ public final class QualityFoodFluidsNetwork {
         CHANNEL.registerMessage(id++, ClientboundWorldFluidQualityPacket.class,
                 ClientboundWorldFluidQualityPacket::encode,
                 ClientboundWorldFluidQualityPacket::decode,
-                ClientboundWorldFluidQualityPacket::handle);
+                ClientboundWorldFluidQualityPacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     public static void sendToPlayer(ServerPlayer player, ClientboundWorldFluidQualityPacket packet) {

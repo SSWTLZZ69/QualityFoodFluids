@@ -14,19 +14,16 @@ import java.util.List;
 
 @Mixin(value = BulkFermentingRecipe.class, remap = false)
 public abstract class CreatedieselBulkFermentingRecipeMixin {
-    @Inject(method = "apply", at = @At("HEAD"))
-    private void qualityFoodFluids$beginBulkFermenting(BulkFermenterBlockEntity fermenter, boolean simulate, CallbackInfoReturnable<Boolean> callback) {
-        BulkFermenterQualityContext.begin(fermenter, (BulkFermentingRecipe) (Object) this, simulate);
-    }
-
     @Inject(method = "apply", at = @At("RETURN"))
     private void qualityFoodFluids$endBulkFermenting(BulkFermenterBlockEntity fermenter, boolean simulate, CallbackInfoReturnable<Boolean> callback) {
-        BulkFermenterQualityContext.end(fermenter, simulate, callback.getReturnValue());
+        if (!simulate && callback.getReturnValue()) {
+            BulkFermenterQualityContext.finishBatch(fermenter);
+        }
     }
 
     @Inject(method = "applyOutputs", at = @At("HEAD"), cancellable = true)
     private void qualityFoodFluids$applyBulkFermentingOutputQuality(BulkFermenterBlockEntity fermenter, List<ItemStack> itemOutputs, List<FluidStack> fluidOutputs, boolean simulate, CallbackInfoReturnable<Boolean> callback) {
-        Boolean result = BulkFermenterQualityContext.applyToOutputs(fermenter, itemOutputs, fluidOutputs, simulate);
+        Boolean result = BulkFermenterQualityContext.applyToOutputs(fermenter, (BulkFermentingRecipe) (Object) this, itemOutputs, fluidOutputs, simulate);
 
         if (result != null) {
             callback.setReturnValue(result);
