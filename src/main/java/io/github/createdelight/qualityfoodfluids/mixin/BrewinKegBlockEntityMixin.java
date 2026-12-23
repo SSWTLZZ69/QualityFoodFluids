@@ -4,6 +4,8 @@ import de.cadentem.quality_food.core.Quality;
 import io.github.createdelight.qualityfoodfluids.api.QualityFoodFluidsApi;
 import io.github.createdelight.qualityfoodfluids.api.QualityFoodFluidsCreateRules;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.capability.templates.FluidTank;
 import net.minecraftforge.items.ItemStackHandler;
@@ -18,6 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import umpaz.brewinandchewin.common.block.entity.KegBlockEntity;
 import umpaz.brewinandchewin.common.crafting.KegFermentingRecipe;
 import umpaz.brewinandchewin.common.crafting.KegPouringRecipe;
+import umpaz.brewinandchewin.common.utility.KegRecipeWrapper;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -35,6 +38,9 @@ public abstract class BrewinKegBlockEntityMixin {
 
     @Shadow
     private int fermentTime;
+
+    @Shadow
+    private KegRecipeWrapper recipeWrapper;
 
     @Shadow
     public abstract Optional<KegPouringRecipe> getPouringRecipe(ItemStack stack);
@@ -66,6 +72,31 @@ public abstract class BrewinKegBlockEntityMixin {
             index = 0
     )
     private FluidStack qualityFoodFluids$ignoreQualityInPouringRecipeMatch(FluidStack stack) {
+        return QualityFoodFluidsApi.stripQualityForComparison(stack);
+    }
+
+    @ModifyArg(
+            method = "lambda$getPouringRecipe$7",
+            at = @At(
+                    value = "INVOKE",
+                    remap = true,
+                    target = "Lnet/minecraft/world/item/ItemStack;isSameItemSameTags(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z"
+            ),
+            index = 1
+    )
+    private ItemStack qualityFoodFluids$ignoreQualityInStrictPouringMatch(ItemStack stack) {
+        return QualityFoodFluidsApi.clearItemQuality(stack);
+    }
+
+    @ModifyArg(
+            method = "lambda$fluidExtract$5",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraftforge/fluids/FluidStack;isFluidEqual(Lnet/minecraftforge/fluids/FluidStack;)Z"
+            ),
+            index = 0
+    )
+    private static FluidStack qualityFoodFluids$ignoreQualityInEmptyTankFluidMatch(FluidStack stack) {
         return QualityFoodFluidsApi.stripQualityForComparison(stack);
     }
 
@@ -120,16 +151,85 @@ public abstract class BrewinKegBlockEntityMixin {
         qualityFoodFluids$fermentingQuality = null;
     }
 
-    @Inject(method = "fluidExtract", at = @At("HEAD"))
+    @Inject(method = "fluidExtract", at = @At("HEAD"), cancellable = true)
     private void qualityFoodFluids$captureFluidExtract(ItemStack stack, int servings, boolean inGui, boolean forceStack, CallbackInfoReturnable<List<ItemStack>> callback) {
-        qualityFoodFluids$extractFluidBefore = fluidTank.getFluid().copy();
-        qualityFoodFluids$extractSourceBefore = stack.copy();
+        qualityFoodFluids$extractFluidBefore = FluidStack.EMPTY;
+        qualityFoodFluids$extractSourceBefore = ItemStack.EMPTY;
         qualityFoodFluids$pouringOutput = ItemStack.EMPTY;
 
-        Optional<KegPouringRecipe> recipe = getPouringRecipe(stack);
-        if (recipe.isPresent() && ItemStack.isSameItemSameTags(stack, recipe.get().getContainer())) {
-            qualityFoodFluids$pouringOutput = recipe.get().getOutput().copy();
+        if (stack.isEmpty()) {
+            return;
         }
+
+        qualityFoodFluids$extractFluidBefore = fluidTank.getFluid().copy();
+        qualityFoodFluids$extractSourceBefore = stack.copy();
+
+        Optional<KegPouringRecipe> recipeOpt = getPouringRecipe(stack);
+        if (recipeOpt.isPresent()) {
+            KegPouringRecipe recipe = recipeOpt.get();
+            Level level = ((BlockEntity) (Object) this).getLevel();
+            ItemStack assembled = level != null
+                    ? recipe.assemble(recipeWrapper, level.registryAccess())
+                    : recipe.getOutput().copy();
+
+            boolean canExtractOut = ItemStack.isSameItem(stack, recipe.getContainer())
+                    && recipe.getAmount() <= fluidTank.getFluidAmount();
+            if (canExtractOut && inGui && !inventory.getStackInSlot(5).isEmpty()) {
+                canExtractOut = ItemStack.isSameItemSameTags(
+                        QualityFoodFluidsCreateRules.applyFillingQuality(qualityFoodFluids$extractFluidBefore, assembled),
+                        inventory.getStackInSlot(5)
+                );
+            }
+
+            if (canExtractOut) {
+                qualityFoodFluids$pouringOutput = assembled.copy();
+            } else if (!fluidTank.isEmpty()
+                    && fluidTank.getFluid().getFluid() == recipe.getRawFluid()
+                    && recipe.canFill()) {
+                boolean matchesFill = recipe.isStrict()
+                        ? ItemStack.isSameItemSameTags(assembled, QualityFoodFluidsApi.clearItemQuality(stack))
+                        : ItemStack.isSameItem(stack, assembled);
+                if (matchesFill) {
+                    FluidStack incoming = QualityFoodFluidsApi.copyContainerQualityToFluid(
+                            stack, new FluidStack(recipe.getFluid(stack), recipe.getAmount()));
+                    if (!fluidTank.getFluid().isFluidEqual(incoming)) {
+                        qualityFoodFluids$extractFluidBefore = FluidStack.EMPTY;
+                        qualityFoodFluids$extractSourceBefore = ItemStack.EMPTY;
+                        qualityFoodFluids$pouringOutput = ItemStack.EMPTY;
+                        callback.setReturnValue(List.of());
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    @ModifyArg(
+            method = "fluidExtract",
+            at = @At(
+                    value = "INVOKE",
+                    remap = true,
+                    target = "Lnet/minecraft/world/item/ItemStack;isSameItemSameTags(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z",
+                    ordinal = 0
+            ),
+            index = 0
+    )
+    private ItemStack qualityFoodFluids$applyQualityToPouringStackCheck(ItemStack assembledOutput) {
+        return QualityFoodFluidsCreateRules.applyFillingQuality(qualityFoodFluids$extractFluidBefore, assembledOutput);
+    }
+
+    @ModifyArg(
+            method = "fluidExtract",
+            at = @At(
+                    value = "INVOKE",
+                    remap = true,
+                    target = "Lnet/minecraft/world/item/ItemStack;isSameItemSameTags(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z",
+                    ordinal = 1
+            ),
+            index = 1
+    )
+    private ItemStack qualityFoodFluids$ignoreQualityInStrictFillMatch(ItemStack stack) {
+        return QualityFoodFluidsApi.clearItemQuality(stack);
     }
 
     @ModifyArg(

@@ -5,7 +5,9 @@ import io.github.createdelight.qualityfoodfluids.api.QualityFoodFluidsApi;
 import io.github.createdelight.qualityfoodfluids.api.QualityFoodFluidsCreateRules;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.fluids.FluidStack;
+import net.minecraftforge.fluids.capability.IFluidHandlerItem;
 import net.minecraftforge.fluids.capability.templates.FluidTank;
 import net.minecraftforge.items.ItemStackHandler;
 import org.spongepowered.asm.mixin.Final;
@@ -119,16 +121,61 @@ public abstract class FarmersRespiteKettleBlockEntityMixin {
         qualityFoodFluids$brewingQuality = null;
     }
 
-    @Inject(method = "fluidExtract", at = @At("HEAD"))
+    @Inject(method = "fluidExtract", at = @At("HEAD"), cancellable = true)
     private void qualityFoodFluids$captureFluidExtract(KettleBlockEntity kettle, ItemStack input, ItemStack output, CallbackInfoReturnable<ItemStack> callback) {
         qualityFoodFluids$extractFluidBefore = fluidTank.getFluid().copy();
         qualityFoodFluids$extractSourceBefore = input.copy();
         qualityFoodFluids$pouringOutput = ItemStack.EMPTY;
 
-        Optional<KettlePouringRecipe> recipe = getPouringRecipe(input.getItem(), qualityFoodFluids$extractFluidBefore);
-        if (recipe.isPresent() && input.is(recipe.get().getContainer().getItem())) {
-            qualityFoodFluids$pouringOutput = recipe.get().getOutput().copy();
+        Optional<KettlePouringRecipe> recipeOpt = getPouringRecipe(input.getItem(), qualityFoodFluids$extractFluidBefore);
+        if (recipeOpt.isPresent()) {
+            KettlePouringRecipe recipe = recipeOpt.get();
+            if (input.is(recipe.getContainer().getItem()) && recipe.getAmount() <= fluidTank.getFluidAmount()) {
+                qualityFoodFluids$pouringOutput = recipe.getOutput().copy();
+            } else if (!fluidTank.isEmpty()
+                    && fluidTank.getFluid().getFluid().isSame(recipe.getFluid())
+                    && input.is(recipe.getOutput().getItem())) {
+                FluidStack incoming = QualityFoodFluidsApi.copyContainerQualityToFluid(
+                        input, new FluidStack(recipe.getFluid(), recipe.getAmount()));
+                if (!fluidTank.getFluid().isFluidEqual(incoming)) {
+                    qualityFoodFluids$extractFluidBefore = FluidStack.EMPTY;
+                    qualityFoodFluids$extractSourceBefore = ItemStack.EMPTY;
+                    qualityFoodFluids$pouringOutput = ItemStack.EMPTY;
+                    callback.setReturnValue(ItemStack.EMPTY);
+                    return;
+                }
+            }
         }
+
+        if (!fluidTank.isEmpty() && !input.isEmpty()) {
+            IFluidHandlerItem handler = input.getCapability(ForgeCapabilities.FLUID_HANDLER_ITEM).orElse(null);
+            if (handler != null) {
+                FluidStack tankFluid = handler.getFluidInTank(0);
+                if (!tankFluid.isEmpty() && fluidTank.getFluid().isFluidEqual(tankFluid)) {
+                    FluidStack incoming = QualityFoodFluidsApi.copyContainerQualityToFluid(input, tankFluid);
+                    if (!fluidTank.getFluid().isFluidEqual(incoming)) {
+                        qualityFoodFluids$extractFluidBefore = FluidStack.EMPTY;
+                        qualityFoodFluids$extractSourceBefore = ItemStack.EMPTY;
+                        qualityFoodFluids$pouringOutput = ItemStack.EMPTY;
+                        callback.setReturnValue(ItemStack.EMPTY);
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    @ModifyArg(
+            method = "fluidExtract",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraftforge/items/ItemHandlerHelper;canItemStacksStack(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z",
+                    ordinal = 0
+            ),
+            index = 1
+    )
+    private ItemStack qualityFoodFluids$applyQualityToPouringStackCheck(ItemStack expectedOutput) {
+        return QualityFoodFluidsCreateRules.applyFillingQuality(qualityFoodFluids$extractFluidBefore, expectedOutput);
     }
 
     @ModifyArg(
