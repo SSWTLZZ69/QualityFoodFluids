@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.7 - 2026-12-23
+
+- Fixed Farmer's Respite kettles and Brewin' And Chewin' kegs consuming graded drink items without adding fluid when pouring into a tank that already contains fluid of a different quality grade.
+- Fixed Farmer's Respite kettles and Brewin' And Chewin' kegs losing fluid quality or failing to stack matching graded outputs when extracting into an occupied output slot.
+- Fixed Brewin' And Chewin' strict pouring recipes rejecting graded items due to Quality Food NBT.
+- Fixed empty Brewin' And Chewin' kegs failing to match graded fluid containers on the `IFluidHandlerItem` pouring path.
+
 ## 0.1.6 - 2026-12-13
 
 - Fixed Create hose pulleys losing fluid when drawing different quality grades from the same pool. Placed and drained sources now update quality at the correct position.

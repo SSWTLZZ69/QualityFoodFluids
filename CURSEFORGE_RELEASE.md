@@ -1,15 +1,13 @@
-# Quality Food Fluids 0.1.6
+# Quality Food Fluids 0.1.7
 
 Quality Food Fluids is a Forge 1.20.1 addon for Quality Food. It lets datapack-selected fluids carry Quality Food quality through containers, placed source blocks, and optional processing-machine integrations.
 
-## 0.1.6 Changes
+## 0.1.7 Changes
 
-- Fixed Create hose pulleys losing fluid when drawing different quality grades from the same pool. Placed and drained sources now update quality at the correct position.
-- Fixed Fluid Logistics copper basins reusing a previous batch's quality result.
-- Fixed Create Diesel Generators bulk fermenters starting without room for the graded output or reusing a completed batch's quality result.
-- Fixed stale fluid quality in Jade after switching dimensions or reconnecting.
-- Removed a startup warning when Brewin' And Chewin' is absent.
-- Updated the network protocol to version 2. Install QFF 0.1.6 on both the server and the client.
+- Fixed Farmer's Respite kettles and Brewin' And Chewin' kegs consuming graded drink items without adding fluid when pouring into a tank that already contains fluid of a different quality grade.
+- Fixed Farmer's Respite kettles and Brewin' And Chewin' kegs losing fluid quality or failing to stack matching graded outputs when extracting into an occupied output slot.
+- Fixed Brewin' And Chewin' strict pouring recipes rejecting graded items due to Quality Food NBT.
+- Fixed empty Brewin' And Chewin' kegs failing to match graded fluid containers on the `IFluidHandlerItem` pouring path.
 
 ## Highlights
 
